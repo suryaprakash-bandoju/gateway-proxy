@@ -1,9 +1,11 @@
 import httpx
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Response, Request
+
+from app.rate_limiter import is_allowed
 
 app = FastAPI()
 
-UPSTREAME_URL = "https://jsonplaceholder.typicode.com"
+UPSTREAM_URL = "https://jsonplaceholder.typicode.com"
 
 @app.get("/health")
 def health_check():
@@ -11,8 +13,16 @@ def health_check():
 
 
 @app.get("/proxy/{path:path}")
-async def proxy_request(path: str):
-    target_url = f"{UPSTREAME_URL}/{path}"
+async def proxy_request(path: str, request: Request):
+    client_ip = request.client.host if request.client else "unknown"
+
+    if not is_allowed(client_ip):
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded. Try again later.",
+        )
+
+    target_url = f"{UPSTREAM_URL}/{path}"
 
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:

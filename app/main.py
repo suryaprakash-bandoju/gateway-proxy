@@ -66,7 +66,9 @@ async def proxy_request(
     x_api_key: str | None = Header(default=None),
 ):
     start_time = time.perf_counter()
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = request.headers.get("x-real-ip") or (
+        request.client.host if request.client else "unknown"
+    )
 
     # 1. Authenticate API key via MySQL
     key_record = await get_api_key_record(x_api_key) if x_api_key else None
